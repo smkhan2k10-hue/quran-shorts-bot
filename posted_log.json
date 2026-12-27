@@ -632,6 +632,62 @@
       "reciter": "muhammad_al_luhaidan",
       "video_id": "CK2Y_X4OWGU",
       "date": "2026-12-26T19:12:41Z"
+    },
+    {
+      "surah": 1,
+      "ayah": 1,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
+    },
+    {
+      "surah": 1,
+      "ayah": 2,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
+    },
+    {
+      "surah": 1,
+      "ayah": 3,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
+    },
+    {
+      "surah": 1,
+      "ayah": 4,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
+    },
+    {
+      "surah": 1,
+      "ayah": 5,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
+    },
+    {
+      "surah": 1,
+      "ayah": 6,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
+    },
+    {
+      "surah": 1,
+      "ayah": 7,
+      "reciter": "abdul_basit",
+      "video_id": "mtLKACTpqfU",
+      "date": "2026-12-27T02:00:43Z",
+      "famous": true
     }
   ],
   "backgrounds": [
@@ -658,7 +714,8 @@
     "pb229272",
     "pb369155",
     "pb126924",
-    "pb285663"
+    "pb285663",
+    "pb178639"
   ],
   "famous_used": [
     [
@@ -700,6 +757,11 @@
       43,
       68,
       "muhammad_al_luhaidan"
+    ],
+    [
+      1,
+      1,
+      "abdul_basit"
     ]
   ]
 }
