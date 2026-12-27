@@ -688,6 +688,13 @@
       "video_id": "mtLKACTpqfU",
       "date": "2026-12-27T02:00:43Z",
       "famous": true
+    },
+    {
+      "surah": 6,
+      "ayah": 50,
+      "reciter": "abdul_basit",
+      "video_id": "AhicfwlMU_I",
+      "date": "2026-12-27T14:44:36Z"
     }
   ],
   "backgrounds": [
@@ -715,7 +722,8 @@
     "pb369155",
     "pb126924",
     "pb285663",
-    "pb178639"
+    "pb178639",
+    "pb347562"
   ],
   "famous_used": [
     [
