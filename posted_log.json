@@ -723,6 +723,22 @@
       "reciter": "yasser_al_dosari",
       "video_id": "oDw3PsA3_pg",
       "date": "2026-12-27T19:13:38Z"
+    },
+    {
+      "surah": 21,
+      "ayah": 87,
+      "reciter": "yasser_al_dosari",
+      "video_id": "Yc7DblGsTes",
+      "date": "2026-12-28T02:11:31Z",
+      "famous": true
+    },
+    {
+      "surah": 21,
+      "ayah": 88,
+      "reciter": "yasser_al_dosari",
+      "video_id": "Yc7DblGsTes",
+      "date": "2026-12-28T02:11:31Z",
+      "famous": true
     }
   ],
   "backgrounds": [
@@ -752,7 +768,8 @@
     "pb285663",
     "pb178639",
     "pb347562",
-    "pb211988"
+    "pb211988",
+    "pb219843"
   ],
   "famous_used": [
     [
@@ -799,6 +816,11 @@
       1,
       1,
       "abdul_basit"
+    ],
+    [
+      21,
+      87,
+      "yasser_al_dosari"
     ]
   ]
 }
