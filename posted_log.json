@@ -795,6 +795,30 @@
       "reciter": "mishary_alafasy",
       "video_id": "X27zS1YGFzo",
       "date": "2026-12-28T19:21:43Z"
+    },
+    {
+      "surah": 40,
+      "ayah": 38,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "FQLNnoHWdPA",
+      "date": "2026-12-29T03:08:20Z",
+      "famous": true
+    },
+    {
+      "surah": 40,
+      "ayah": 39,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "FQLNnoHWdPA",
+      "date": "2026-12-29T03:08:20Z",
+      "famous": true
+    },
+    {
+      "surah": 40,
+      "ayah": 40,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "FQLNnoHWdPA",
+      "date": "2026-12-29T03:08:20Z",
+      "famous": true
     }
   ],
   "backgrounds": [
@@ -827,7 +851,8 @@
     "pb211988",
     "pb219843",
     "pb369149",
-    "pb316767"
+    "pb316767",
+    "pb379758"
   ],
   "famous_used": [
     [
@@ -879,6 +904,11 @@
       21,
       87,
       "yasser_al_dosari"
+    ],
+    [
+      40,
+      38,
+      "muhammad_al_luhaidan"
     ]
   ]
 }
