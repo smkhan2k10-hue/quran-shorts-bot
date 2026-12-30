@@ -888,6 +888,27 @@
       "video_id": "C25fYUlEqWs",
       "date": "2026-12-30T02:05:04Z",
       "famous": true
+    },
+    {
+      "surah": 53,
+      "ayah": 27,
+      "reciter": "mishary_alafasy",
+      "video_id": "UkyfjUHNyLs",
+      "date": "2026-12-30T15:00:20Z"
+    },
+    {
+      "surah": 53,
+      "ayah": 28,
+      "reciter": "mishary_alafasy",
+      "video_id": "UkyfjUHNyLs",
+      "date": "2026-12-30T15:00:20Z"
+    },
+    {
+      "surah": 53,
+      "ayah": 29,
+      "reciter": "mishary_alafasy",
+      "video_id": "UkyfjUHNyLs",
+      "date": "2026-12-30T15:00:20Z"
     }
   ],
   "backgrounds": [
@@ -924,7 +945,8 @@
     "pb379758",
     "pb369841",
     "pb68254",
-    "pb34260"
+    "pb34260",
+    "pb149927"
   ],
   "famous_used": [
     [
