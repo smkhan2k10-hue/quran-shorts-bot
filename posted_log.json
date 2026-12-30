@@ -840,6 +840,54 @@
       "reciter": "muhammad_al_luhaidan",
       "video_id": "I1-WCESlMnc",
       "date": "2026-12-29T19:24:49Z"
+    },
+    {
+      "surah": 69,
+      "ayah": 19,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "C25fYUlEqWs",
+      "date": "2026-12-30T02:05:04Z",
+      "famous": true
+    },
+    {
+      "surah": 69,
+      "ayah": 20,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "C25fYUlEqWs",
+      "date": "2026-12-30T02:05:04Z",
+      "famous": true
+    },
+    {
+      "surah": 69,
+      "ayah": 21,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "C25fYUlEqWs",
+      "date": "2026-12-30T02:05:04Z",
+      "famous": true
+    },
+    {
+      "surah": 69,
+      "ayah": 22,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "C25fYUlEqWs",
+      "date": "2026-12-30T02:05:04Z",
+      "famous": true
+    },
+    {
+      "surah": 69,
+      "ayah": 23,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "C25fYUlEqWs",
+      "date": "2026-12-30T02:05:04Z",
+      "famous": true
+    },
+    {
+      "surah": 69,
+      "ayah": 24,
+      "reciter": "muhammad_al_luhaidan",
+      "video_id": "C25fYUlEqWs",
+      "date": "2026-12-30T02:05:04Z",
+      "famous": true
     }
   ],
   "backgrounds": [
@@ -875,7 +923,8 @@
     "pb316767",
     "pb379758",
     "pb369841",
-    "pb68254"
+    "pb68254",
+    "pb34260"
   ],
   "famous_used": [
     [
@@ -931,6 +980,11 @@
     [
       40,
       38,
+      "muhammad_al_luhaidan"
+    ],
+    [
+      69,
+      19,
       "muhammad_al_luhaidan"
     ]
   ]
