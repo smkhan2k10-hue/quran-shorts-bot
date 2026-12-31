@@ -967,6 +967,27 @@
       "reciter": "maher_al_muaiqly",
       "video_id": "UiMq0PB8-j4",
       "date": "2026-12-31T14:59:33Z"
+    },
+    {
+      "surah": 27,
+      "ayah": 57,
+      "reciter": "abdul_basit",
+      "video_id": "6XvYtfuei2I",
+      "date": "2026-12-31T19:15:39Z"
+    },
+    {
+      "surah": 27,
+      "ayah": 58,
+      "reciter": "abdul_basit",
+      "video_id": "6XvYtfuei2I",
+      "date": "2026-12-31T19:15:39Z"
+    },
+    {
+      "surah": 27,
+      "ayah": 59,
+      "reciter": "abdul_basit",
+      "video_id": "6XvYtfuei2I",
+      "date": "2026-12-31T19:15:39Z"
     }
   ],
   "backgrounds": [
@@ -1007,7 +1028,8 @@
     "pb149927",
     "pb217105",
     "pb157352",
-    "pb228847"
+    "pb228847",
+    "pb6961"
   ],
   "famous_used": [
     [
