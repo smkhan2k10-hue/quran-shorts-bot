@@ -1020,6 +1020,27 @@
       "video_id": "np9eBxYgLRU",
       "date": "2027-01-01T02:11:10Z",
       "famous": true
+    },
+    {
+      "surah": 50,
+      "ayah": 33,
+      "reciter": "yasser_al_dosari",
+      "video_id": "DDIn04RmNyc",
+      "date": "2027-01-01T14:57:31Z"
+    },
+    {
+      "surah": 50,
+      "ayah": 34,
+      "reciter": "yasser_al_dosari",
+      "video_id": "DDIn04RmNyc",
+      "date": "2027-01-01T14:57:31Z"
+    },
+    {
+      "surah": 50,
+      "ayah": 35,
+      "reciter": "yasser_al_dosari",
+      "video_id": "DDIn04RmNyc",
+      "date": "2027-01-01T14:57:31Z"
     }
   ],
   "backgrounds": [
@@ -1062,7 +1083,8 @@
     "pb157352",
     "pb228847",
     "pb6961",
-    "pb245896"
+    "pb245896",
+    "pb214669"
   ],
   "famous_used": [
     [
