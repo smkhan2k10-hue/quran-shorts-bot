@@ -585,9 +585,9 @@ def look_at_video(path, samples=5):
         if len(out) < 64 * 64 * 3:
             continue
         img = Image.frombytes("RGB", (64, 64), out[:64 * 64 * 3])
-        hsv = img.convert("HSV")
-        lum.append(sum(img.convert("L").getdata()) / 4096)
-        sat.append(sum(hsv.getchannel("S").getdata()) / 4096)
+        from PIL import ImageStat
+        lum.append(ImageStat.Stat(img.convert("L")).mean[0])
+        sat.append(ImageStat.Stat(img.convert("HSV").getchannel("S")).mean[0])
     if not lum:
         return None
     return {"brightness": sum(lum) / len(lum), "colour": sum(sat) / len(sat)}
@@ -608,6 +608,7 @@ def fetch_background(cfg, used_ids, workdir, orientation="portrait", name="backg
     The bot checks each clip and skips ones that are too dark."""
     themes = [theme] if theme else (cfg.get("background_themes") or DEFAULT_CONFIG["background_themes"])
     min_b = float(cfg.get("min_background_brightness", 45))
+    min_c = float(cfg.get("min_background_colour", 45))     # grey, colourless clips look gloomy
     best = None
     for attempt in range(3):
         result = (None, None)
@@ -622,13 +623,13 @@ def fetch_background(cfg, used_ids, workdir, orientation="portrait", name="backg
         result[1]["fix"] = colour_fix(look)
         if look:
             log(f"Background check: brightness {look['brightness']:.0f}/255, colour {look['colour']:.0f}/255")
-        if not look or look["brightness"] >= min_b:
+        if not look or (look["brightness"] >= min_b and look["colour"] >= min_c):
             return result
-        log("Too dark - looking for a brighter background...")
+        log("Too dark or too grey - looking for a brighter, more colourful background...")
         used_ids = set(used_ids) | {result[1]["id"]}
         keep = Path(workdir) / f"{name}_dark{attempt}.mp4"
         shutil.move(result[0], keep)
-        if not best or look["brightness"] > best[1]["look"]["brightness"]:
+        if not best or look["brightness"] + look["colour"] > best[1]["look"]["brightness"] + best[1]["look"]["colour"]:
             best = (str(keep), result[1])
     if best:
         log("Using the brightest background found (colours lifted).")

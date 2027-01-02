@@ -180,9 +180,38 @@ def channel_id(handle):
     return m.group(1) if m else None
 
 
+def channel_pages(cid):
+    """Backup when the RSS feed is busy: read the channel's Shorts and Videos pages."""
+    out, seen = [], set()
+    for tab in ("shorts", "videos"):
+        try:
+            data = _initial_data(get(f"https://www.youtube.com/channel/{cid}/{tab}").text)
+        except Exception:
+            continue
+        for d in _walk(data):
+            vid = d.get("videoId")
+            if not isinstance(vid, str) or vid in seen:
+                continue
+            texts = list(_texts(d))
+            views = next((v for v in (parse_views(t) for t in texts) if v), None)
+            if views:
+                seen.add(vid)
+                title = next((t for t in texts if len(t) > 8 and "views" not in t.lower()), "")
+                out.append({"id": vid, "title": title, "views": views, "published": ""})
+    return out
+
+
 def channel_feed(cid):
-    """Latest 15 uploads with views, from the public RSS feed."""
-    xml = get(f"https://www.youtube.com/feeds/videos.xml", params={"channel_id": cid}).text
+    """Latest uploads with views: public RSS feed (3 tries), then the channel pages."""
+    xml = None
+    for attempt in range(3):
+        try:
+            xml = get(f"https://www.youtube.com/feeds/videos.xml", params={"channel_id": cid}).text
+            break
+        except Exception:
+            time.sleep(3 * (attempt + 1))
+    if xml is None:
+        return channel_pages(cid)
     out = []
     for entry in re.findall(r"<entry>(.*?)</entry>", xml, re.S):
         vid = re.search(r"<yt:videoId>(.*?)</yt:videoId>", entry)
@@ -192,6 +221,8 @@ def channel_feed(cid):
         if vid and views:
             out.append({"id": vid.group(1), "title": (title.group(1) if title else ""),
                         "views": int(views.group(1)), "published": pub.group(1) if pub else ""})
+    if not any(v["views"] for v in out):
+        out = channel_pages(cid) or out
     return out
 
 
