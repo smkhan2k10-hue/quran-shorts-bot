@@ -1064,7 +1064,7 @@ def build_video(items, header_png, background, out_path, darkness, workdir, colo
         f += ["[b1][txt]overlay=0:0:eof_action=repeat,format=yuv420p[v]"]
     cmd += ["-filter_complex", ";".join(f), "-map", "[v]", "-map", "1:a",
             "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high",
-            "-pix_fmt", "yuv420p", "-maxrate", "16M", "-bufsize", "32M",
+            "-pix_fmt", "yuv420p", "-maxrate", "12M", "-bufsize", "24M",
             "-r", str(FPS), "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", str(out_path)]
     log("Rendering video with FFmpeg...")
     subprocess.run(cmd, check=True)

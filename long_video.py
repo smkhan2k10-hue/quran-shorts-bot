@@ -269,7 +269,8 @@ def make_long(cfg, plog, args, trend, learner, ub):
         fc = (f"[0:v]fps={LFPS},setsar=1,drawbox=x=0:y=0:w=iw:h=ih:color=black@{dark}:t=fill,vignette=PI/6[bg];"
               f"[2:v]fps={LFPS},format=rgba[txt];[bg][txt]overlay=0:0:eof_action=repeat,format=yuv420p[v]")
         cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "1:a", "-t", f"{length:.2f}",
-                "-c:v", "libx264", "-preset", "faster", "-crf", "19", "-profile:v", "high", "-tune", "film",
+                "-c:v", "libx264", "-preset", "faster", "-crf", "19", "-maxrate", "9M", "-bufsize", "18M",
+                "-profile:v", "high", "-tune", "film",
                 "-pix_fmt", "yuv420p", "-g", str(LFPS * 4), "-r", str(LFPS),
                 "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", str(out)]
         ub.log("Rendering the long video (this takes a while)...")
