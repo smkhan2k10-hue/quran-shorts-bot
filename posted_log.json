@@ -1111,6 +1111,16 @@
    "kind": "long",
    "theme": "green hills aerial",
    "slot": "day"
+  },
+  {
+   "surah": 36,
+   "ayah": 0,
+   "reciter": "yasser_al_dosari",
+   "video_id": "Au9PZjmZvX0",
+   "date": "2027-01-02T12:34:51Z",
+   "kind": "long",
+   "theme": "mountain lake reflection",
+   "slot": "day"
   }
  ],
  "backgrounds": [
@@ -1159,7 +1169,10 @@
   "pb210788",
   "pb241802",
   "pb231076",
-  "pb120408"
+  "pb120408",
+  "pb110939",
+  "pb383160",
+  "pb269635"
  ],
  "famous_used": [
   [
@@ -1247,23 +1260,32 @@
    "date": "2027-01-02T06:15:03Z",
    "slot": "day",
    "minutes": 29.3
+  },
+  {
+   "surah": 36,
+   "reciter": "yasser_al_dosari",
+   "video_id": "Au9PZjmZvX0",
+   "date": "2027-01-02T12:34:51Z",
+   "slot": "day",
+   "minutes": 15.2
   }
  ],
  "views": {
-  "2bHitoN1OpQ": 7,
-  "c1x6Dk7sd-I": 614,
-  "DDIn04RmNyc": 906,
-  "np9eBxYgLRU": 927,
-  "6XvYtfuei2I": 876,
+  "2bHitoN1OpQ": 91,
+  "c1x6Dk7sd-I": 615,
+  "DDIn04RmNyc": 930,
+  "np9eBxYgLRU": 930,
+  "6XvYtfuei2I": 882,
   "UiMq0PB8-j4": 653,
-  "9dU-6z0hLh8": 925,
+  "9dU-6z0hLh8": 933,
   "AHBNOi3JSwU": 892,
   "UkyfjUHNyLs": 524,
-  "C25fYUlEqWs": 1232,
+  "C25fYUlEqWs": 1235,
   "I1-WCESlMnc": 889,
-  "kxkJ-Euousw": 1205,
+  "kxkJ-Euousw": 1214,
   "FQLNnoHWdPA": 920,
   "X27zS1YGFzo": 996,
-  "CDLJUP8u8fs": 983
+  "CDLJUP8u8fs": 983,
+  "JMsKbJKl7y4": 2
  }
 }
