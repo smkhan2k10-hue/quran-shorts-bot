@@ -180,7 +180,7 @@ DEFAULT_CONFIG = {
     "watch_trends": True,             # check what Quran videos trend this week (trends.py)
     "learn_from_views": True,         # lean towards what gets our channel more views
     "channel_handle": "@the_quran_hub",
-    "long_max_minutes": 60,           # long-form videos: full surahs up to this length
+    "long_max_minutes": 50,           # long-form videos: full surahs up to this length
     "long_title": "Surah {surah} Full | {reciter} | Beautiful Quran Recitation with English Translation",
     "long_night_title": "Quran for Sleep | Surah {surah} | {reciter} | Calm Recitation with English Translation",
     "watermark_text": "",

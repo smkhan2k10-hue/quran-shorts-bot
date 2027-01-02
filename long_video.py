@@ -121,12 +121,12 @@ def title_png(ub, path, surah, arabic_name, reciter, accent):
     img = Image.new("RGBA", (LW, LH), (0, 0, 0, 0))
     _panel(img, [360, 280, LW - 360, 800], alpha=120)
     ar_font = ub.font("AmiriQuran-Regular.ttf" if ub.USE_RAQM else "Amiri-Regular.ttf", 120)
-    ub.draw_lines_with_shadow(img, [arabic_name], ar_font, 300, 170, accent + (255,), arabic=True)
-    ub.draw_lines_with_shadow(img, [f"Surah {ub.SURAH_NAMES[surah - 1]}"], ub.font("Lato-Bold.ttf", 76), 510, 90,
+    ub.draw_lines_with_shadow(img, [arabic_name], ar_font, 235, 170, accent + (255,), arabic=True)
+    ub.draw_lines_with_shadow(img, [f"Surah {ub.SURAH_NAMES[surah - 1]}"], ub.font("Lato-Bold.ttf", 76), 535, 90,
                               (255, 255, 255, 255))
-    ub.draw_lines_with_shadow(img, [f"Recited by {reciter}"], ub.font("Lato-Italic.ttf", 44), 620, 60,
+    ub.draw_lines_with_shadow(img, [f"Recited by {reciter}"], ub.font("Lato-Italic.ttf", 44), 640, 60,
                               (235, 235, 235, 240))
-    ub.draw_subscribe_bar(img, LW // 2, 715, 1.0, ub.GOLD)
+    ub.draw_subscribe_bar(img, LW // 2, 735, 1.0, ub.GOLD)
     img.save(path)
 
 
@@ -159,6 +159,8 @@ def thumbnail(ub, bg_path, fix, out, surah, arabic_name, reciter, night):
 
 # ----------------------------------------------------------------- background (3 clips that change)
 def backgrounds(ub, cfg, plog, learner, workdir, count=3):
+    dark = float(cfg.get("overlay_darkness", 0.18))
+    look = f"drawbox=x=0:y=0:w=iw:h=ih:color=black@{dark}:t=fill,vignette=PI/6"
     themes = cfg.get("background_themes") or ub.DEFAULT_CONFIG["background_themes"]
     used = set(plog.get("backgrounds", [])[-80:])
     clips, infos = [], []
@@ -171,7 +173,7 @@ def backgrounds(ub, cfg, plog, learner, workdir, count=3):
         out = Path(workdir) / f"bgn{k}.mp4"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "2", "-i", path, "-t", "24", "-an",
                         "-vf", f"scale={LW}:{LH}:force_original_aspect_ratio=increase,crop={LW}:{LH},setsar=1,"
-                               f"fps={LFPS},{info['fix']},format=yuv420p",
+                               f"fps={LFPS},{info['fix']},{look},format=yuv420p",
                         "-c:v", "libx264", "-preset", "fast", "-crf", "16", str(out)], check=True)
         clips.append(str(out))
         infos.append(info)
@@ -265,11 +267,10 @@ def make_long(cfg, plog, args, trend, learner, ub):
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-stats"]
         cmd += ["-stream_loop", "-1", "-i", bg] if bg else ["-f", "lavfi", "-i", f"color=c=0x2a6f97:s={LW}x{LH}:r={LFPS}"]
         cmd += ["-i", str(audio), "-f", "concat", "-safe", "0", "-i", str(lst)]
-        dark = float(cfg.get("overlay_darkness", 0.18))
-        fc = (f"[0:v]fps={LFPS},setsar=1,drawbox=x=0:y=0:w=iw:h=ih:color=black@{dark}:t=fill,vignette=PI/6[bg];"
-              f"[2:v]fps={LFPS},format=rgba[txt];[bg][txt]overlay=0:0:eof_action=repeat,format=yuv420p[v]")
+        fc = (f"[0:v]fps={LFPS},setsar=1[bg];"      # colours, darkening and vignette are already in the loop
+              f"[2:v]fps={LFPS},format=rgba[txt];[bg][txt]overlay=0:0:eof_action=repeat:format=auto,format=yuv420p[v]")
         cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "1:a", "-t", f"{length:.2f}",
-                "-c:v", "libx264", "-preset", "faster", "-crf", "19", "-maxrate", "9M", "-bufsize", "18M",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-maxrate", "9M", "-bufsize", "18M",
                 "-profile:v", "high", "-tune", "film",
                 "-pix_fmt", "yuv420p", "-g", str(LFPS * 4), "-r", str(LFPS),
                 "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", str(out)]
