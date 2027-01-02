@@ -44,7 +44,7 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -82,14 +82,8 @@ jobs:
       - name: Save posted_log.json back to the repo
         if: success()
         run: |
-          git config user.name "quran-shorts-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add posted_log.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Bot: update posted_log.json"
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push
-          fi
+          bash tools/save_log.sh "Bot: update posted_log.json"
+
       - name: Keep a copy of the video (3 days)
         if: always()
         uses: actions/upload-artifact@v4

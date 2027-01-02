@@ -1,0 +1,60 @@
+# Quran Shorts Bot - make a TEST video and put it on the "previews" branch (nothing goes to YouTube).
+name: Preview a test video
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        type: choice
+        default: short
+        options: [short, long]
+      mode:
+        description: "Shorts: auto / normal / famous"
+        type: choice
+        default: normal
+        options: [normal, famous, auto]
+      minutes:
+        description: "Long videos: how many minutes to make (test)"
+        default: "2"
+      surah:
+        description: "Surah number (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg libraqm0 libfribidi0 libharfbuzz0b
+      - run: pip install -r requirements.txt
+      - name: Make the test video (no upload)
+        env:
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: |
+          ARGS="--no-upload --kind ${{ inputs.kind }}"
+          if [ "${{ inputs.kind }}" = "long" ]; then ARGS="$ARGS --preview-minutes ${{ inputs.minutes }}"; else ARGS="$ARGS --mode ${{ inputs.mode }}"; fi
+          if [ -n "${{ inputs.surah }}" ]; then ARGS="$ARGS --surah ${{ inputs.surah }}"; fi
+          mkdir -p output
+          set -o pipefail
+          python upload_bot.py $ARGS 2>&1 | tee output/run_log.txt
+      - name: Publish the test files to the previews branch
+        if: always()
+        run: |
+          mkdir -p /tmp/pv && cp output/*.mp4 output/*.jpg output/run_log.txt /tmp/pv/ 2>/dev/null || true
+          cp trends.json /tmp/pv/ 2>/dev/null || true
+          cd /tmp/pv && git init -q && git checkout -q -b previews
+          git config user.name "quran-shorts-bot" && git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Preview ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" previews

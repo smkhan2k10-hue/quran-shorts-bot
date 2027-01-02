@@ -1,0 +1,63 @@
+# Quran Shorts Bot - 2 long-form videos a day (full surahs, 16:9)
+# GitHub uses UTC time:
+#   11:45 UTC = 5:45 AM CST  (morning video; Fridays = Surah Al-Kahf)
+#   03:30 UTC = 9:30 PM CST  ("Quran for sleep" video)
+# GitHub can start scheduled runs late - that is normal.
+
+name: Quran Long Videos
+
+on:
+  schedule:
+    - cron: "45 11 * * *"
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "day or night (night = 'Quran for sleep' title)"
+        type: choice
+        default: day
+        options: [day, night]
+      surah:
+        description: "Surah number (leave empty = bot chooses)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quran-long-videos
+  cancel-in-progress: false
+
+jobs:
+  long-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg and Arabic text shaping libraries
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg libraqm0 libfribidi0 libharfbuzz0b
+      - run: pip install -r requirements.txt
+      - name: Make and upload the long video
+        env:
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SLOT: ${{ github.event_name == 'workflow_dispatch' && inputs.slot || (github.event.schedule == '30 3 * * *' && 'night' || 'day') }}
+          SURAH: ${{ inputs.surah }}
+        run: |
+          ARGS="--kind long --slot $SLOT"
+          if [ -n "$SURAH" ]; then ARGS="$ARGS --surah $SURAH"; fi
+          python upload_bot.py $ARGS
+      - name: Save posted_log.json back to the repo
+        if: success()
+        run: |
+          bash tools/save_log.sh "Bot: long video - update posted_log.json"
