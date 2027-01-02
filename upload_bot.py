@@ -30,6 +30,8 @@ import time
 from pathlib import Path
 
 import requests
+import trends
+import viral
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
 try:
@@ -166,9 +168,21 @@ DEFAULT_CONFIG = {
     "ayah_end": None,
     "max_duration_seconds": 58,
     "max_ayahs_per_video": 4,
-    "background_themes": ["rain on window night", "night sky stars", "clouds sky",
-                          "calm ocean waves", "foggy forest", "misty mountains"],
-    "overlay_darkness": 0.55,
+    "background_themes": ["sunrise over mountains", "green forest sunlight", "waterfall nature", "turquoise ocean waves sunny",
+                          "flower field sunny", "blue sky white clouds", "green hills aerial", "golden wheat field",
+                          "mountain lake reflection", "spring blossom trees", "sunset golden clouds", "tropical beach aerial",
+                          "river in green valley", "desert dunes golden hour"],
+    "overlay_darkness": 0.18,         # 0 = no darkening; the text has its own soft shadow panel
+    "min_background_brightness": 45,  # darker videos than this are skipped (0-255)
+    "viral_mode": True,               # Shorts: single powerful verses with a hook line (see viral.py)
+    "viral_max_seconds": 40,          # preferred length of a viral Short
+    "hook_seconds": 2.8,              # how long the hook line stays at the top
+    "watch_trends": True,             # check what Quran videos trend this week (trends.py)
+    "learn_from_views": True,         # lean towards what gets our channel more views
+    "channel_handle": "@the_quran_hub",
+    "long_max_minutes": 60,           # long-form videos: full surahs up to this length
+    "long_title": "Surah {surah} Full | {reciter} | Beautiful Quran Recitation with English Translation",
+    "long_night_title": "Quran for Sleep | Surah {surah} | {reciter} | Calm Recitation with English Translation",
     "watermark_text": "",
     "caption_style": "random",
     "highlight_words": True,
@@ -556,53 +570,108 @@ def pick_ayahs(cfg, reciter_key, already, workdir, forced=None, cap=None):
 # ---------------------------------------------------------------------------
 # Background video (Pexels)
 # ---------------------------------------------------------------------------
-def fetch_background(cfg, used_ids, workdir):
-    """Background video: tries Pexels (PEXELS_API_KEY), then Pixabay (PIXABAY_API_KEY)."""
-    themes = cfg.get("background_themes") or DEFAULT_CONFIG["background_themes"]
-    if os.getenv("PEXELS_API_KEY", "").strip():
-        result = _pexels_background(themes, used_ids, workdir)
-        if result[0]:
+def look_at_video(path, samples=5):
+    """The bot 'looks' at a video: average brightness (0-255) and colourfulness of a few frames."""
+    try:
+        dur = ffprobe_duration(path)
+    except Exception:
+        dur = 10
+    lum, sat = [], []
+    for k in range(samples):
+        t = dur * (k + 0.5) / samples
+        out = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(path), "-frames:v", "1",
+                              "-vf", "scale=64:64", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True).stdout
+        if len(out) < 64 * 64 * 3:
+            continue
+        img = Image.frombytes("RGB", (64, 64), out[:64 * 64 * 3])
+        hsv = img.convert("HSV")
+        lum.append(sum(img.convert("L").getdata()) / 4096)
+        sat.append(sum(hsv.getchannel("S").getdata()) / 4096)
+    if not lum:
+        return None
+    return {"brightness": sum(lum) / len(lum), "colour": sum(sat) / len(sat)}
+
+
+def colour_fix(look, target=118):
+    """FFmpeg 'eq' settings that lift a dull or dark video to a bright, lively look."""
+    if not look:
+        return "eq=saturation=1.12"
+    b = max(look["brightness"], 1)
+    gamma = min(1.7, max(1.0, (target / b) ** 0.7))
+    sat = 1.25 if look["colour"] < 70 else 1.12
+    return f"eq=gamma={gamma:.2f}:saturation={sat:.2f}:contrast=1.04"
+
+
+def fetch_background(cfg, used_ids, workdir, orientation="portrait", name="background", theme=None):
+    """Background video: tries Pexels (PEXELS_API_KEY), then Pixabay (PIXABAY_API_KEY).
+    The bot checks each clip and skips ones that are too dark."""
+    themes = [theme] if theme else (cfg.get("background_themes") or DEFAULT_CONFIG["background_themes"])
+    min_b = float(cfg.get("min_background_brightness", 45))
+    best = None
+    for attempt in range(3):
+        result = (None, None)
+        if os.getenv("PEXELS_API_KEY", "").strip():
+            result = _pexels_background(themes, used_ids, workdir, orientation, name)
+        if not result[0] and os.getenv("PIXABAY_API_KEY", "").strip():
+            result = _pixabay_background(themes, used_ids, workdir, orientation, name)
+        if not result[0]:
+            break
+        look = look_at_video(result[0])
+        result[1]["look"] = look
+        result[1]["fix"] = colour_fix(look)
+        if look:
+            log(f"Background check: brightness {look['brightness']:.0f}/255, colour {look['colour']:.0f}/255")
+        if not look or look["brightness"] >= min_b:
             return result
-    if os.getenv("PIXABAY_API_KEY", "").strip():
-        result = _pixabay_background(themes, used_ids, workdir)
-        if result[0]:
-            return result
-    log("No background video available (no PEXELS_API_KEY / PIXABAY_API_KEY, or both failed) -> plain dark background.")
+        log("Too dark - looking for a brighter background...")
+        used_ids = set(used_ids) | {result[1]["id"]}
+        keep = Path(workdir) / f"{name}_dark{attempt}.mp4"
+        shutil.move(result[0], keep)
+        if not best or look["brightness"] > best[1]["look"]["brightness"]:
+            best = (str(keep), result[1])
+    if best:
+        log("Using the brightest background found (colours lifted).")
+        return best
+    log("No background video available (no PEXELS_API_KEY / PIXABAY_API_KEY, or both failed) -> plain background.")
     return None, None
 
 
-def _pexels_background(themes, used_ids, workdir):
+def _pexels_background(themes, used_ids, workdir, orientation="portrait", name="background"):
     key = os.getenv("PEXELS_API_KEY", "").strip()
+    tall = orientation == "portrait"
     for _ in range(4):
         theme = random.choice(themes)
         try:
             r = http_get("https://api.pexels.com/videos/search",
                          headers={"Authorization": key},
-                         params={"query": theme, "orientation": "portrait",
+                         params={"query": theme, "orientation": orientation,
                                  "size": "medium", "per_page": 40, "page": random.randint(1, 3)})
             vids = [v for v in r.json().get("videos", [])
-                    if v.get("height", 0) > v.get("width", 1) and v.get("duration", 0) >= 6
+                    if (v.get("height", 0) > v.get("width", 1)) == tall and v.get("duration", 0) >= 6
                     and v["id"] not in used_ids]
             if not vids:
                 continue
             v = random.choice(vids)
             files = [f for f in v["video_files"]
-                     if f.get("file_type") == "video/mp4" and f.get("height") and f["height"] >= f.get("width", 0)]
+                     if f.get("file_type") == "video/mp4" and f.get("height") and
+                     (f["height"] >= f.get("width", 0)) == tall]
             if not files:
                 continue
-            good = [f for f in files if f["height"] >= 1600]
-            f = min(good, key=lambda x: x["height"]) if good else max(files, key=lambda x: x["height"])
-            path = Path(workdir) / "background.mp4"
+            side = lambda f: f["height"] if tall else f["width"]
+            good = [f for f in files if side(f) >= 1900]
+            f = min(good, key=side) if good else max(files, key=side)
+            path = Path(workdir) / f"{name}.mp4"
             log(f"Background: '{theme}' (Pexels video {v['id']}, {f['width']}x{f['height']})")
             download(f["link"], path)
             credit = f"Background video: {v.get('user', {}).get('name', 'Pexels')} on Pexels"
-            return str(path), {"id": v["id"], "credit": credit}
+            return str(path), {"id": v["id"], "credit": credit, "theme": theme}
         except Exception as e:
             log(f"Pexels problem ({e}), retrying...")
     return None, None
 
 
-def _pixabay_background(themes, used_ids, workdir):
+def _pixabay_background(themes, used_ids, workdir, orientation="portrait", name="background"):
     """Pixabay has mostly landscape videos; FFmpeg crops the middle to 9:16 automatically."""
     key = os.getenv("PIXABAY_API_KEY", "").strip()
     for _ in range(4):
@@ -618,17 +687,18 @@ def _pixabay_background(themes, used_ids, workdir):
             # Prefer vertical videos when there are any
             vertical = [h for h in hits if any(v.get("height", 0) > v.get("width", 1)
                                                for v in h.get("videos", {}).values())]
-            h = random.choice(vertical or hits)
+            h = random.choice((vertical or hits) if orientation == "portrait" else hits)
             files = [v for v in h.get("videos", {}).values() if v.get("url")]
             if not files:
                 continue
             good = [v for v in files if min(v["width"], v["height"]) >= 1080]
             f = min(good, key=lambda v: v["width"] * v["height"]) if good else \
                 max(files, key=lambda v: v["width"] * v["height"])
-            path = Path(workdir) / "background.mp4"
+            path = Path(workdir) / f"{name}.mp4"
             log(f"Background: '{theme}' (Pixabay video {h['id']}, {f['width']}x{f['height']})")
             download(f["url"], path)
-            return str(path), {"id": f"pb{h['id']}", "credit": f"Background video: {h.get('user', 'Pixabay')} on Pixabay"}
+            return str(path), {"id": f"pb{h['id']}", "credit": f"Background video: {h.get('user', 'Pixabay')} on Pixabay",
+                               "theme": theme}
         except Exception as e:
             log(f"Pixabay problem ({e}), retrying...")
     return None, None
@@ -715,21 +785,71 @@ def fit_words(draw, words, font_name, max_w, max_h, start, minimum, spacing, ara
         size -= 4
 
 
-def draw_lines_with_shadow(canvas, lines, fnt, y, line_h, fill, shadow=True):
-    """Centered plain (left-to-right) text lines with a soft shadow."""
+def draw_lines_with_shadow(canvas, lines, fnt, y, line_h, fill, shadow=True, arabic=False):
+    """Centered text lines with a soft shadow (arabic=True: right-to-left shaping)."""
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     shadow_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d, sd = ImageDraw.Draw(layer), ImageDraw.Draw(shadow_layer)
     for i, line in enumerate(lines):
-        w = text_width(d, line, fnt)
-        x = (W - w) // 2
+        line, kw = prepare_arabic(line) if arabic else (line, {})
+        w = text_width(d, line, fnt, **kw)
+        x = (canvas.size[0] - w) // 2
         yy = y + i * line_h
-        d.text((x, yy), line, font=fnt, fill=fill)
+        d.text((x, yy), line, font=fnt, fill=fill, **kw)
         if shadow:
-            sd.text((x + 3, yy + 4), line, font=fnt, fill=(0, 0, 0, 200))
+            sd.text((x + 3, yy + 4), line, font=fnt, fill=(0, 0, 0, 200), **kw)
     if shadow:
         canvas.alpha_composite(shadow_layer.filter(ImageFilter.GaussianBlur(6)))
     canvas.alpha_composite(layer)
+
+
+GOLD = (226, 192, 120)
+
+
+def draw_subscribe_bar(img, cx, y, scale=1.0, accent=GOLD):
+    """Small, elegant 'LIKE  ·  SUBSCRIBE' bar (dark glass pill, thin gold frame, diamond ornaments),
+    in the calm style of the Haramain recitation channels. y = top of the bar."""
+    fnt = font("Lato-Bold.ttf", int(26 * scale))
+    d = ImageDraw.Draw(img)
+    label = "LIKE   ·   SUBSCRIBE"
+    spaced = " ".join(label)           # letter-spacing
+    tw = text_width(d, spaced, fnt)
+    icon = int(26 * scale)
+    pad = int(34 * scale)
+    w = tw + 2 * icon + 4 * pad // 2 + int(40 * scale)
+    h = int(58 * scale)
+    x0, x1 = int(cx - w / 2), int(cx + w / 2)
+    glass = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glass)
+    gd.rounded_rectangle([x0, y, x1, y + h], radius=h // 2, fill=(10, 14, 20, 150))
+    img.alpha_composite(glass)
+    d.rounded_rectangle([x0, y, x1, y + h], radius=h // 2, outline=accent + (235,), width=max(2, int(2 * scale)))
+    d.rounded_rectangle([x0 + 5, y + 5, x1 - 5, y + h - 5], radius=h // 2 - 5, outline=accent + (90,), width=1)
+    cy = y + h / 2
+    # thumb-up (left) and bell (right), drawn simply in gold
+    lx = x0 + pad
+    s_ = icon
+    d.rounded_rectangle([lx, cy - s_ * 0.05, lx + s_ * 0.25, cy + s_ * 0.45], radius=2, fill=accent + (255,))
+    d.rounded_rectangle([lx + s_ * 0.32, cy - s_ * 0.1, lx + s_ * 0.95, cy + s_ * 0.45], radius=int(s_ * 0.12), fill=accent + (255,))
+    d.polygon([(lx + s_ * 0.34, cy - s_ * 0.05), (lx + s_ * 0.55, cy - s_ * 0.55), (lx + s_ * 0.68, cy - s_ * 0.5),
+               (lx + s_ * 0.62, cy - s_ * 0.08)], fill=accent + (255,))
+    rx = x1 - pad - s_
+    d.pieslice([rx + s_ * 0.1, cy - s_ * 0.5, rx + s_ * 0.9, cy + s_ * 0.5], 180, 360, fill=accent + (255,))
+    d.rectangle([rx + s_ * 0.1, cy - s_ * 0.02, rx + s_ * 0.9, cy + s_ * 0.3], fill=accent + (255,))
+    d.rectangle([rx, cy + s_ * 0.28, rx + s_, cy + s_ * 0.36], fill=accent + (255,))
+    d.ellipse([rx + s_ * 0.4, cy + s_ * 0.36, rx + s_ * 0.6, cy + s_ * 0.52], fill=accent + (255,))
+    # text
+    tx = cx - tw / 2
+    ty = cy - fnt.size * 0.62
+    d.text((tx + 1, ty + 2), spaced, font=fnt, fill=(0, 0, 0, 160))
+    d.text((tx, ty), spaced, font=fnt, fill=(250, 244, 228, 255))
+    # diamond ornaments and fine lines on both sides
+    for side in (-1, 1):
+        ex = cx + side * (w / 2 + 26 * scale)
+        r = 7 * scale
+        d.polygon([(ex, cy - r), (ex + r, cy), (ex, cy + r), (ex - r, cy)], fill=accent + (230,))
+        d.line([(ex + side * r * 1.8, cy), (ex + side * 60 * scale, cy)], fill=accent + (170,), width=max(1, int(2 * scale)))
+    return y + h
 
 
 def make_header_png(path, surah, reciter_name, watermark, accent=(232, 200, 130)):
@@ -739,9 +859,26 @@ def make_header_png(path, surah, reciter_name, watermark, accent=(232, 200, 130)
     draw_lines_with_shadow(img, [f"Surah {SURAH_NAMES[surah - 1]}"], font("Lato-Bold.ttf", 50), 200, 60, accent + (255,))
     d.line([(W // 2 - 90, 278), (W // 2 + 90, 278)], fill=accent + (180,), width=3)
     draw_lines_with_shadow(img, [f"Recited by {reciter_name}"], font("Lato-Italic.ttf", 36), 298, 44, (235, 235, 235, 235))
+    # ---- small "LIKE · SUBSCRIBE" bar under the title (draw_subscribe_bar) ----
+    draw_subscribe_bar(img, W // 2, 362, 0.85, GOLD)
     # ---- WATERMARK: text comes from "watermark_text" in config.json (empty = no watermark) ----
     if watermark:
         draw_lines_with_shadow(img, [watermark], font("Lato-Bold.ttf", 30), 1560, 36, (255, 255, 255, 150))
+    img.save(path)
+
+
+def make_hook_png(path, text, accent=(255, 214, 110)):
+    """Big hook line at the top for the first seconds (e.g. 'When life feels too heavy...')."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    fnt, lines, lh = fit_words(d, text.split(), "Lato-Bold.ttf", W - 180, 230, 72, 44, 1.2)
+    lines = [" ".join(l) for l in lines]
+    y = 190          # sits where the surah title goes; the title fades in after the hook
+    box_h = len(lines) * lh + 50
+    panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(panel).rounded_rectangle([70, y - 30, W - 70, y + box_h - 10], radius=45, fill=(0, 0, 0, 150))
+    img.alpha_composite(panel)
+    draw_lines_with_shadow(img, lines, fnt, y, lh, accent + (255,))
     img.save(path)
 
 
@@ -805,10 +942,13 @@ def render_ayah_frames(item, style, highlight, workdir):
 
     # Base layer: card, shadows, English, verse number
     base = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if style["card"]:
-        card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(card).rounded_rectangle([50, top - 50, W - 50, top + block_h + 10], radius=40, fill=(0, 0, 0, 120))
-        base.alpha_composite(card)
+    else:   # soft shadow panel: the text stays easy to read on bright, colourful backgrounds
+        ImageDraw.Draw(card).rounded_rectangle([30, top - 80, W - 30, top + block_h + 40], radius=80, fill=(0, 0, 0, 105))
+        card = card.filter(ImageFilter.GaussianBlur(45))
+    base.alpha_composite(card)
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(sh)
     for t, kw, x, y, w, _m in boxes:
@@ -875,14 +1015,15 @@ def render_ayah_frames(item, style, highlight, workdir):
 # ---------------------------------------------------------------------------
 # FFmpeg: join everything
 # ---------------------------------------------------------------------------
-def build_video(items, header_png, background, out_path, darkness, workdir):
+def build_video(items, header_png, background, out_path, darkness, workdir, colour="eq=saturation=1.1",
+                hook_png=None, hook_seconds=2.8):
     tail = 0.8                                   # small pause at the end
     # 1) Join the per-ayah MP3s into one audio file
     list_file = Path(workdir) / "audio_list.txt"
     list_file.write_text("".join(f"file '{Path(i['audio']).as_posix()}'\n" for i in items), encoding="utf-8")
-    audio = Path(workdir) / "audio.m4a"
+    audio = Path(workdir) / "audio.wav"          # lossless in between = best sound in the final video
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(list_file), "-af", f"apad=pad_dur={tail}", "-c:a", "aac", "-b:a", "192k",
+                    "-i", str(list_file), "-af", f"apad=pad_dur={tail},aresample=48000", "-c:a", "pcm_s16le",
                     str(audio)], check=True)
     total = sum(i["duration"] for i in items) + tail
 
@@ -904,15 +1045,26 @@ def build_video(items, header_png, background, out_path, darkness, workdir):
         cmd += ["-f", "lavfi", "-i", f"color=c=0x0d1321:s={W}x{H}:r={FPS}"]
     cmd += ["-i", str(audio), "-loop", "1", "-i", header_png,
             "-f", "concat", "-safe", "0", "-i", str(txt_list)]
-    f = [f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},"
-         f"drawbox=x=0:y=0:w=iw:h=ih:color=black@{darkness}:t=fill,vignette=PI/5[bg]",
+    if hook_png:
+        cmd += ["-loop", "1", "-t", f"{hook_seconds + 0.5:.2f}", "-i", hook_png]
+    # slightly bigger than the screen so it can drift slowly (feels alive, not a still picture)
+    bw, bh = int(W * 1.08) // 2 * 2, int(H * 1.08) // 2 * 2
+    f = [f"[0:v]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},setsar=1,fps={FPS},{colour},"
+         f"crop={W}:{H}:x='(iw-{W})/2+(iw-{W})/2*sin(t/7)':y='(ih-{H})/2+(ih-{H})/2*cos(t/9)',"
+         f"drawbox=x=0:y=0:w=iw:h=ih:color=black@{darkness}:t=fill,vignette=PI/6[bg]",
          f"[3:v]fps={FPS},format=rgba,setsar=1[txt]",
-         "[2:v]format=rgba,fade=t=in:st=0:d=0.6:alpha=1[hdr]",
-         "[bg][hdr]overlay=0:0:shortest=1[b1]",
-         "[b1][txt]overlay=0:0:eof_action=repeat,format=yuv420p[v]"]
+         f"[2:v]format=rgba,fade=t=in:st={(hook_seconds - 0.3) if hook_png else 0:.2f}:d=0.6:alpha=1[hdr]",
+         "[bg][hdr]overlay=0:0:shortest=1[b1]"]
+    if hook_png:
+        f += [f"[4:v]format=rgba,fade=t=in:st=0:d=0.25:alpha=1,fade=t=out:st={hook_seconds - 0.4:.2f}:d=0.4:alpha=1[hk]",
+              "[b1][txt]overlay=0:0:eof_action=repeat[b2]",
+              f"[b2][hk]overlay=0:0:eof_action=pass,format=yuv420p[v]"]
+    else:
+        f += ["[b1][txt]overlay=0:0:eof_action=repeat,format=yuv420p[v]"]
     cmd += ["-filter_complex", ";".join(f), "-map", "[v]", "-map", "1:a",
-            "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-            "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)]
+            "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high",
+            "-pix_fmt", "yuv420p", "-maxrate", "16M", "-bufsize", "32M",
+            "-r", str(FPS), "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", str(out_path)]
     log("Rendering video with FFmpeg...")
     subprocess.run(cmd, check=True)
     return total
@@ -977,6 +1129,10 @@ def main():
     ap.add_argument("--mode", choices=["auto", "normal", "famous"], default="auto",
                     help="famous = a well-known passage by its famous reciter (auto: the evening run)")
     ap.add_argument("--style", help="Caption style: " + ", ".join(STYLES) + " or random")
+    ap.add_argument("--kind", choices=["short", "long"], default="short",
+                    help="long = a full-surah 16:9 video (long_video.py)")
+    ap.add_argument("--slot", choices=["day", "night"], help="long videos: night = 'Quran for sleep' version")
+    ap.add_argument("--preview-minutes", type=float, help="long videos: only make the first N minutes (test)")
     ap.add_argument("--manual", action="store_true",
                     help="Manual run (GitHub 'Run workflow' button): no 1-minute limit. "
                          "Without it (scheduled runs) every video is kept under 1 minute.")
@@ -991,10 +1147,30 @@ def main():
     already = posted_set(plog)
     log(f"Already posted: {len(already)} ayahs. Arabic shaping engine: {'RAQM' if USE_RAQM else 'basic + reshaper'}")
 
+    # --- What is trending + what works on our own channel
+    trend = {}
+    if cfg.get("watch_trends", True):
+        try:
+            trend = trends.watch_trends(cfg)
+        except Exception as e:
+            log(f"Trend check skipped ({e})")
+    if cfg.get("learn_from_views", True):
+        try:
+            trends.update_views(cfg, plog)
+        except Exception as e:
+            log(f"View check skipped ({e})")
+    learner = trends.Learner(plog, args.kind)
+    log(learner.report())
+
+    if args.kind == "long":
+        import long_video
+        long_video.make_long(cfg, plog, args, trend, learner, sys.modules[__name__])
+        return
+
     famous = (not args.surah) and is_famous_run(cfg, args.mode)
     style_name = args.style or cfg.get("caption_style", "random")
     if style_name not in STYLES:
-        style_name = random.choice(list(STYLES))
+        style_name = learner.choose("style", list(STYLES))
     style = STYLES[style_name]
     highlight = bool(cfg.get("highlight_words", True))
 
@@ -1007,7 +1183,7 @@ def main():
     OUTPUT_DIR.mkdir(exist_ok=True)
     workdir = tempfile.mkdtemp(prefix="quranshort_")
     try:
-        items = None
+        items, hook, viral_pick = None, None, False
         if famous:
             reciter_key, items = pick_famous(cfg, plog, workdir, cap)
             if items:
@@ -1015,6 +1191,29 @@ def main():
             else:
                 log("No famous passage fits under 1 minute - posting regular verses instead.")
                 famous = False
+        if not items and cfg.get("viral_mode", True) and not args.surah:
+            # One powerful verse (trending ones first), like the Shorts that get the most views
+            limit = cap if cap is not None else float(cfg.get("famous_max_duration_seconds", 120))
+            prefer = float(cfg.get("viral_max_seconds", 40))
+            hot_reciters = trend.get("reciters", {})
+            for s_, a1, a2, hk in viral.pick_powerful(plog, trend)[:8]:
+                if args.reciter and args.reciter != "random":
+                    rk = args.reciter
+                else:
+                    opts = list(RECITERS)
+                    rk = learner.choose("reciter", opts + [r for r in hot_reciters if r in RECITERS])
+                try:
+                    got = [grab_ayah(rk, s_, a, workdir) for a in range(a1, a2 + 1)]
+                except Exception as e:
+                    log(f"Audio problem for {s_}:{a1} ({e}), next verse...")
+                    continue
+                total = sum(g["duration"] for g in got)
+                if total > limit or (total > prefer * 1.5 and random.random() < 0.7):
+                    log(f"{s_}:{a1}-{a2} is {total:.0f}s with this reciter - trying the next verse.")
+                    continue
+                items, reciter_key, hook, viral_pick = got, rk, hk, True
+                log(f"Viral pick: {s_}:{a1}-{a2} ({total:.0f}s)" + (f" | hook: {hk}" if hk else " (trending)"))
+                break
         if not items:
             reciter_key = choose_reciter(cfg, args.reciter)
             forced = None
@@ -1036,11 +1235,19 @@ def main():
             log("Word highlight timing: " + ("exact (quran.com)" if exact_all else "estimated"))
         header = str(Path(workdir) / "header.png")
         make_header_png(header, surah, reciter_name, cfg.get("watermark_text", ""), style["accent"])
+        hook_png = None
+        if hook:
+            hook_png = str(Path(workdir) / "hook.png")
+            make_hook_png(hook_png, hook, style["accent"])
 
-        bg, bg_info = fetch_background(cfg, set(plog["backgrounds"][-60:]), workdir)
+        themes = cfg.get("background_themes") or DEFAULT_CONFIG["background_themes"]
+        theme = learner.choose("theme", themes)
+        bg, bg_info = fetch_background(cfg, set(plog["backgrounds"][-60:]), workdir, theme=theme)
         stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         out = OUTPUT_DIR / f"quran_{surah:03d}_{items[0]['ayah']:03d}_{stamp}.mp4"
-        length = build_video(items, header, bg, out, float(cfg.get("overlay_darkness", 0.55)), workdir)
+        length = build_video(items, header, bg, out, float(cfg.get("overlay_darkness", 0.18)), workdir,
+                             colour=(bg_info or {}).get("fix", "eq=saturation=1.1"), hook_png=hook_png,
+                             hook_seconds=float(cfg.get("hook_seconds", 2.8)))
         log(f"Video ready: {out} ({length:.1f}s)")
 
         # Save a preview picture (used by the dashboard)
@@ -1048,14 +1255,11 @@ def main():
                         "-frames:v", "1", "-vf", "scale=360:-1", str(OUTPUT_DIR / "latest_preview.jpg")])
         (OUTPUT_DIR / "latest.txt").write_text(out.name, encoding="utf-8")
 
-        upload = cfg.get("upload_enabled", True) and not args.no_upload
-        if not upload:
-            log("Test mode: video NOT uploaded and NOT added to posted_log.json.")
-            return
-
         tags_line = " ".join(cfg.get("hashtags", []))
+        meaning = "\n".join(f"\"{i['english']}\" ({i['surah']}:{i['ayah']})" for i in items) if viral_pick else ""
         description = (f"{cfg['description']}\n\n"
-                       f"Surah {SURAH_NAMES[surah - 1]} ({ref})\n"
+                       + (f"{meaning}\n\n" if meaning else "")
+                       + f"Surah {SURAH_NAMES[surah - 1]} ({ref})\n"
                        f"Reciter: {reciter_name}\n"
                        + (f"{bg_info['credit']}\n" if bg_info else "")
                        + f"\n{tags_line}")
@@ -1063,15 +1267,31 @@ def main():
         title_tpl = cfg.get("famous_title") if famous and cfg.get("famous_title") else cfg["title"]
         title = title_tpl.replace("{surah}", f"Surah {SURAH_NAMES[surah - 1]}" if famous else SURAH_NAMES[surah - 1]) \
                          .replace("{ref}", ref).replace("{reciter}", reciter_name)
+        title_style = "famous" if famous else "classic"
+        if viral_pick:
+            title_style = learner.choose("title_style", [t for t in viral.TITLE_STYLES if t != "hook" or hook])
+            first_arabic = " ".join(items[0]["words"])
+            title = viral.make_title(title_style, SURAH_NAMES[surah - 1], ref, reciter_name, hook,
+                                     first_arabic, items[0]["english"])
+        log(f"Title ({title_style}): {title}")
+        upload = cfg.get("upload_enabled", True) and not args.no_upload
+        if not upload:
+            log("Test mode: video NOT uploaded and NOT added to posted_log.json.")
+            return
+
         log("Uploading to YouTube...")
         vid = upload_to_youtube(out, title, description, tags, cfg.get("privacy_status", "public"),
                                 cfg.get("category_id", "22"))
         log(f"Uploaded! https://youtube.com/shorts/{vid}")
 
         today = dt.datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        meta = {"kind": "short", "style": style_name, "theme": (bg_info or {}).get("theme", ""),
+                "title_style": title_style, "hooked": bool(hook), "seconds": round(length, 1)}
+        if viral_pick:
+            meta["viral"] = True
         for i in items:
             plog["posted"].append({"surah": i["surah"], "ayah": i["ayah"], "reciter": reciter_key,
-                                   "video_id": vid, "date": today, **({"famous": True} if famous else {})})
+                                   "video_id": vid, "date": today, **({"famous": True} if famous else {}), **meta})
         if famous:
             plog["famous_used"].append([items[0]["surah"], items[0]["ayah"], reciter_key])
         if bg_info:
