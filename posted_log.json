@@ -1121,6 +1121,20 @@
    "kind": "long",
    "theme": "mountain lake reflection",
    "slot": "day"
+  },
+  {
+   "surah": 2,
+   "ayah": 152,
+   "reciter": "abdul_rahman_al_sudais",
+   "video_id": "5KMg0PjKHxQ",
+   "date": "2027-01-02T14:44:32Z",
+   "kind": "short",
+   "style": "minimal",
+   "theme": "green hills aerial",
+   "title_style": "meaning",
+   "hooked": true,
+   "seconds": 6.1,
+   "viral": true
   }
  ],
  "backgrounds": [
@@ -1172,7 +1186,8 @@
   "pb120408",
   "pb110939",
   "pb383160",
-  "pb269635"
+  "pb269635",
+  "pb245580"
  ],
  "famous_used": [
   [
@@ -1271,21 +1286,22 @@
   }
  ],
  "views": {
-  "2bHitoN1OpQ": 91,
+  "2bHitoN1OpQ": 162,
   "c1x6Dk7sd-I": 615,
-  "DDIn04RmNyc": 930,
-  "np9eBxYgLRU": 930,
-  "6XvYtfuei2I": 882,
+  "DDIn04RmNyc": 1009,
+  "np9eBxYgLRU": 935,
+  "6XvYtfuei2I": 886,
   "UiMq0PB8-j4": 653,
   "9dU-6z0hLh8": 933,
-  "AHBNOi3JSwU": 892,
+  "AHBNOi3JSwU": 893,
   "UkyfjUHNyLs": 524,
   "C25fYUlEqWs": 1235,
   "I1-WCESlMnc": 889,
-  "kxkJ-Euousw": 1214,
+  "kxkJ-Euousw": 1221,
   "FQLNnoHWdPA": 920,
   "X27zS1YGFzo": 996,
   "CDLJUP8u8fs": 983,
-  "JMsKbJKl7y4": 2
+  "JMsKbJKl7y4": 3,
+  "Au9PZjmZvX0": 0
  }
 }
