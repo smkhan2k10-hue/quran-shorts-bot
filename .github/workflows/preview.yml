@@ -52,7 +52,18 @@ jobs:
       - name: Publish the test files to the previews branch
         if: always()
         run: |
-          mkdir -p /tmp/pv && cp output/*.mp4 output/*.jpg output/run_log.txt /tmp/pv/ 2>/dev/null || true
+          mkdir -p /tmp/pv && cp output/*.jpg output/run_log.txt /tmp/pv/ 2>/dev/null || true
+          for f in output/*.mp4; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f" .mp4)
+            ffprobe -v error -show_entries format=duration,bit_rate:stream=width,height,codec_name,bit_rate -of compact "$f" > "/tmp/pv/$n.info.txt"
+            for t in 1 4 15 45 90; do ffmpeg -v error -ss $t -i "$f" -frames:v 1 "/tmp/pv/$n.frame$t.jpg" -y || true; done
+            if [ $(stat -c %s "$f") -gt 90000000 ]; then
+              ffmpeg -v error -i "$f" -vf scale=-2:720 -c:v libx264 -crf 28 -preset veryfast -c:a aac -b:a 128k "/tmp/pv/$n.small.mp4"
+            else
+              cp "$f" /tmp/pv/
+            fi
+          done
           cp trends.json /tmp/pv/ 2>/dev/null || true
           cd /tmp/pv && git init -q && git checkout -q -b previews
           git config user.name "quran-shorts-bot" && git config user.email "actions@users.noreply.github.com"
